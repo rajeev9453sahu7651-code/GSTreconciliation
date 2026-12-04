@@ -1,23 +1,26 @@
 Attribute VB_Name = "modGSTDashboardRuntime"
 Option Explicit
 
-'EDIT THESE MACRO NAMES to match your existing Public Subs.
+'Import actions target public macros in the active data workbook.
 Public Const GST_MACRO_IMPORT As String = "Import_SAP_Regular_Invoices"
-Public Const GST_MACRO_RECONCILE As String = "GSTRunReconciliationWorkflow"
+'This workflow runs from the add-in and dispatches each step to the data workbook.
+Public Const GST_MACRO_RECONCILE As String = "GSTAddinRunReconciliationWorkflow"
 Public Const GST_MACRO_REPORT As String = ""
 
 'Feature IDs are placeholders until an actual server-backed license is connected.
-Public Function GSTFeatureAllowed(ByVal featureId As String) As Boolean
+Public Function GSTAddinFeatureAllowed(ByVal featureId As String) As Boolean
     Select Case UCase$(Trim$(featureId))
         Case "DASHBOARD", "IMPORT", "RECONCILE", "RESULTS"
-            GSTFeatureAllowed = True 'DEMO ONLY: replace with server-approved license permissions
+            GSTAddinFeatureAllowed = True 'DEMO ONLY: replace with server-approved license permissions
         Case Else
-            GSTFeatureAllowed = False
+            GSTAddinFeatureAllowed = False
     End Select
 End Function
 
-Public Sub GSTRunConfiguredMacro(ByVal featureId As String, ByVal macroName As String)
-    If Not GSTFeatureAllowed(featureId) Then
+Public Sub GSTAddinRunConfiguredMacro(ByVal featureId As String, ByVal macroName As String)
+    Dim dataWorkbook As Workbook
+
+    If Not GSTAddinFeatureAllowed(featureId) Then
         MsgBox "Feature not enabled: " & featureId, vbExclamation, "Feature license"
         Exit Sub
     End If
@@ -27,30 +30,41 @@ Public Sub GSTRunConfiguredMacro(ByVal featureId As String, ByVal macroName As S
                vbInformation, "Setup required"
         Exit Sub
     End If
+    If StrComp(macroName, "GSTAddinRunReconciliationWorkflow", _
+               vbTextCompare) = 0 Then
+        GSTAddinRunReconciliationWorkflow
+        Exit Sub
+    End If
     On Error GoTo Failed
-    Application.run "'" & Replace(ThisWorkbook.name, "'", "''") & "'!" & macroName
+    Set dataWorkbook = GSTAddinGetDataWorkbook()
+    GSTRunMacroInWorkbook dataWorkbook, macroName
     Exit Sub
 Failed:
-    MsgBox "Macro could not run: " & macroName & vbCrLf & Err.Description, vbExclamation
+    MsgBox "Macro could not run: " & macroName & vbCrLf & _
+           Err.Description, vbExclamation, "GST Reconciliation"
 End Sub
 
-Public Sub GSTRunReconciliationWorkflow()
+Public Sub GSTAddinRunReconciliationWorkflow()
+    Dim dataWorkbook As Workbook
     Dim currentStep As String
     On Error GoTo WorkflowFailed
 
+    Set dataWorkbook = GSTAddinGetDataWorkbook()
+
     currentStep = "Normalize source dumps"
-    Normalize_Source_Dumps
+    GSTRunMacroInWorkbook dataWorkbook, "Normalize_Source_Dumps"
 
     currentStep = "Correct TCSION reconciliation"
-    TCSION_Correct_Reconciliation
+    GSTRunMacroInWorkbook dataWorkbook, "TCSION_Correct_Reconciliation"
 
     currentStep = "Flip credit-note signs"
-    RunCreditNoteSignFlip
+    GSTRunMacroInWorkbook dataWorkbook, "RunCreditNoteSignFlip"
 
     currentStep = "Match GSTIN zero-net entries"
-    RunGSTINZeroNetMatch
+    GSTRunMacroInWorkbook dataWorkbook, "RunGSTINZeroNetMatch"
 
-    MsgBox "Reconciliation workflow completed.", vbInformation, "GST Reconciliation"
+    MsgBox "Reconciliation workflow completed in " & dataWorkbook.Name & ".", _
+           vbInformation, "GST Reconciliation"
     Exit Sub
 
 WorkflowFailed:
@@ -59,8 +73,61 @@ WorkflowFailed:
            vbExclamation, "GST Reconciliation"
 End Sub
 
-Public Sub GSTOpenDashboard()
-    frmGSTDashboard.Show vbModal
+Public Function GSTAddinGetDataWorkbook() As Workbook
+    Dim activeBook As Workbook
+    Dim candidate As Workbook
+    Dim match As Workbook
+
+    Set activeBook = Application.ActiveWorkbook
+    If Not activeBook Is Nothing Then
+        If GSTAddinIsDataWorkbook(activeBook) Then
+            Set GSTAddinGetDataWorkbook = activeBook
+            Exit Function
+        End If
+    End If
+
+    For Each candidate In Application.Workbooks
+        If GSTAddinIsDataWorkbook(candidate) Then
+            If Not match Is Nothing Then
+                Err.Raise vbObjectError + 701, "GSTAddinGetDataWorkbook", _
+                    "More than one GST data workbook is open. Activate the workbook to use."
+            End If
+            Set match = candidate
+        End If
+    Next candidate
+
+    If Not match Is Nothing Then
+        Set GSTAddinGetDataWorkbook = match
+        Exit Function
+    End If
+
+    Err.Raise vbObjectError + 702, "GSTAddinGetDataWorkbook", _
+        "Open and activate the GST reconciliation .xlsm workbook, then try again."
+End Function
+
+Private Function GSTAddinIsDataWorkbook(ByVal wb As Workbook) As Boolean
+    If wb Is ThisWorkbook Or wb.IsAddin Then Exit Function
+    If Not GSTAddinHasWorksheet(wb, "Reconciliation") Then Exit Function
+    If Not GSTAddinHasWorksheet(wb, "SAP Dump") Then Exit Function
+    GSTAddinIsDataWorkbook = True
+End Function
+
+Private Function GSTAddinHasWorksheet(ByVal wb As Workbook, _
+                                      ByVal sheetName As String) As Boolean
+    Dim ws As Worksheet
+    On Error Resume Next
+    Set ws = wb.Worksheets(sheetName)
+    On Error GoTo 0
+    GSTAddinHasWorksheet = Not ws Is Nothing
+End Function
+
+Private Sub GSTRunMacroInWorkbook(ByVal wb As Workbook, _
+                                  ByVal macroName As String)
+    Application.Run "'" & Replace(wb.Name, "'", "''") & "'!" & macroName
 End Sub
 
-'Optional auto-open: call GSTOpenDashboard from Workbook_Open after testing.
+Public Sub GSTAddinOpenDashboard()
+    frmGSTDashboard.Show vbModeless
+End Sub
+
+'Run GSTAddinOpenDashboard from the add-in's macro list to show the floating UI.

@@ -39,11 +39,21 @@ GSTR-2B is the authoritative source for RCM during normalization. Existing SAP Y
 
 `RefreshAllAndFixDates` is also available to convert date-like text values, refresh workbook connections, and refresh pivot tables.
 
-## Dashboard (optional)
+## Software-style add-in UI
 
-The dashboard is a modal, single-window UserForm with dashboard, import, reconciliation, and results pages; it keeps users from navigating worksheet tabs while it is open. It includes buttons for SAP invoices, SAP credit/debit notes, GSTR-2A, GSTR-2B, receivable imports, the reconciliation workflow, and optional SAP CN/DN validation.
+Use the existing `.xlsm` as the **data workbook**: it retains its sheets and operational VBA macros. Build a separate `.xlam` add-in containing the dashboard UserForm plus `modGSTDashboardInstaller.bas` and `modGSTDashboardRuntime.bas`. The dashboard is modeless, so worksheet tabs remain available while the UI is open. It targets the active open workbook containing `Reconciliation` and `SAP Dump`; activate the intended data workbook before using an action if more than one is open.
 
-To install it, first import the updated `modGSTDashboardInstaller.bas` and `modGSTDashboardRuntime.bas` into the workbook's VBA project, replacing older copies if present. Then create a blank UserForm in the VBA Editor, rename its `(Name)` property to `frmGSTDashboard`, and enable **Trust access to the VBA project object model** in Excel's Trust Center. Run `GSTInstallDashboard` once to generate the interface, save the workbook, then run `GSTOpenDashboard` to launch it. The import buttons call the existing import macros. The reconciliation button runs normalization, TCSION correction, credit-note sign handling, and GSTIN zero-net matching in sequence. The SAP CN/DN validation button is optional. `GST_MACRO_IMPORT` and `GST_MACRO_RECONCILE` in `modGSTDashboardRuntime` can be adjusted to change the configured entry points. Dashboard feature permissions remain demo placeholders, not a server-backed license system.
+To build the add-in in desktop Excel:
+
+1. Create a new blank workbook for the add-in. Import only `modGSTDashboardInstaller.bas` and `modGSTDashboardRuntime.bas` into its VBA project.
+2. Create a blank UserForm, set its `(Name)` to `frmGSTDashboard`, and enable **Trust access to the VBA project object model** in Excel's Trust Center.
+3. Run `GSTAddinInstallDashboard` once, then save the add-in project as an Excel Add-In (`.xlam`).
+4. Install the `.xlam` through **File > Options > Add-ins > Manage Excel Add-ins > Go > Browse**.
+5. Open `Final Asset ITC Reco - Copy.xlsm` and run `GSTAddinOpenDashboard` from Excel's macro list. Keep the data workbook open; the floating UI can remain open while you change sheets.
+
+The add-in dispatches import and validation buttons to the existing public macros in the active `.xlsm`. Its reconciliation action runs normalization, TCSION correction, credit-note sign handling, and GSTIN zero-net matching in sequence. The SAP CN/DN validation button is optional. Keep the operational modules in the `.xlsm`; their `ThisWorkbook` references are intended to resolve to that data workbook. Dashboard feature permissions remain demo placeholders, not a server-backed license system.
+
+The repository includes the workbook and VBA source, but not a generated `.xlam` binary. Excel must create and save the add-in project so the UserForm and VBA project are packaged correctly.
 
 ## Repository contents
 
@@ -57,7 +67,7 @@ To install it, first import the updated `modGSTDashboardInstaller.bas` and `modG
 | `modTCSIONReconciliation.bas`, `mod_Reconciliation_Amount.bas` | TCSION reconciliation and amount-pair refresh procedures. |
 | `modSAPCNDNValidation.bas`, `modCreditNoteSign.bas`, `modGSTINZeroNetMatch.bas` | CN/DN validation, credit-note sign handling, and GSTIN zero-net matching. |
 | `modLocalSourceImportReset.bas`, `Refresh_all_data.bas` | Local-source reset/import helpers and connection/date refresh. |
-| `modGSTDashboardInstaller.bas`, `modGSTDashboardRuntime.bas` | Optional dashboard installation and macro dispatch. |
+| `modGSTDashboardInstaller.bas`, `modGSTDashboardRuntime.bas` | Dashboard UserForm installer and `.xlam`-to-workbook macro dispatch. |
 | `Install_State_Reco_SAP_btn.bas` | State/location selection and SAP extract helpers. |
 | `export.bas` | Creates a macro-free workbook copy. |
 

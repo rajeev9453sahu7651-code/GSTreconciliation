@@ -1,7 +1,7 @@
 Attribute VB_Name = "modGSTDashboardInstaller"
 Option Explicit
 
-Public Sub GSTInstallDashboard()
+Public Sub GSTAddinInstallDashboard()
     'Run once. Requires Excel Trust Center > Trust access to the VBA project object model.
     Dim vbProj As Object, comp As Object, designer As Object, cm As Object
     Dim stage As String, created As Boolean
@@ -66,14 +66,14 @@ Public Sub GSTInstallDashboard()
     AddLabel designer, "lblMissingPortalCaption", "Missing in Portal", 745, 102, 130, 18, 10, False
     AddLabel designer, "lblMissingPortalValue", "--", 745, 126, 120, 36, 24, True
     AddButton designer, "cmdRefresh", "Refresh dashboard", 274, 230, 190, 38
-    AddLabel designer, "lblIntro", "Import, reconcile and review results without navigating worksheet tabs.", 274, 290, 565, 34, 11, False
-    AddLabel designer, "lblImportInfo", "Select an import action. Source data is loaded into the workbook for processing.", 274, 98, 585, 58, 12, False
+    AddLabel designer, "lblIntro", "Keep this panel open while you review or update sheets in your data workbook.", 274, 290, 565, 34, 11, False
+    AddLabel designer, "lblImportInfo", "Choose an import. Actions run in the active GST data workbook.", 274, 98, 585, 58, 12, False
     AddButton designer, "cmdImportRun", "Import SAP invoices", 274, 176, 190, 38
     AddButton designer, "cmdSAPNotes", "Import SAP CN / DN", 480, 176, 190, 38
     AddButton designer, "cmdGSTR2A", "Import GSTR-2A", 686, 176, 190, 38
     AddButton designer, "cmdGSTR2B", "Import GSTR-2B", 274, 230, 190, 38
     AddButton designer, "cmdReceivables", "Import receivables", 480, 230, 190, 38
-    AddLabel designer, "lblRunInfo", "Run your existing reconciliation sequence from here. Configure its public entry-point macro first.", 274, 98, 585, 80, 12, False
+    AddLabel designer, "lblRunInfo", "Run the standard sequence in your active GST data workbook. Worksheets remain available while this panel is open.", 274, 98, 585, 80, 12, False
     AddButton designer, "cmdReconcileRun", "Run reconciliation workflow", 274, 190, 248, 40
     AddButton designer, "cmdValidateRun", "Validate SAP CN / DN", 274, 248, 220, 38
     AddLabel designer, "lblResultsText", "No data yet", 274, 98, 575, 110, 12, False
@@ -129,10 +129,12 @@ Public Sub GSTInstallDashboard()
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, ""
     cm.InsertLines cm.CountOfLines + 1, "Private Sub RefreshStats()"
-    cm.InsertLines cm.CountOfLines + 1, "    Dim ws As Worksheet, n As Long, lastRow As Long"
+    cm.InsertLines cm.CountOfLines + 1, "    Dim wb As Workbook, ws As Worksheet, n As Long, lastRow As Long"
     cm.InsertLines cm.CountOfLines + 1, "    Dim matched As Long, mb As Long, mp As Long"
-    cm.InsertLines cm.CountOfLines + 1, "    On Error GoTo MissingSheet"
-    cm.InsertLines cm.CountOfLines + 1, "    Set ws = ThisWorkbook.Worksheets(""Reconciliation"") 'EDIT if different"
+    cm.InsertLines cm.CountOfLines + 1, "    Dim errorText As String"
+    cm.InsertLines cm.CountOfLines + 1, "    On Error GoTo RefreshFailed"
+    cm.InsertLines cm.CountOfLines + 1, "    Set wb = GSTAddinGetDataWorkbook()"
+    cm.InsertLines cm.CountOfLines + 1, "    Set ws = wb.Worksheets(""Reconciliation"")"
     cm.InsertLines cm.CountOfLines + 1, "    lastRow = ws.Cells(ws.Rows.Count, ""D"").End(xlUp).Row"
     cm.InsertLines cm.CountOfLines + 1, "    If lastRow < 2 Then"
     cm.InsertLines cm.CountOfLines + 1, "        n = 0"
@@ -147,13 +149,14 @@ Public Sub GSTInstallDashboard()
     cm.InsertLines cm.CountOfLines + 1, "    lblMissingBooksValue.Caption = Format$(mb, ""#,##0"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblMissingPortalValue.Caption = Format$(mp, ""#,##0"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblResultsText.Caption = ""Total "" & n & "" | Matched "" & matched & "" | Missing in Books "" & mb & "" | Missing in Portal "" & mp"
-    cm.InsertLines cm.CountOfLines + 1, "    lblStatus.Caption = ""Data refreshed"""
+    cm.InsertLines cm.CountOfLines + 1, "    lblStatus.Caption = ""Connected: "" & wb.Name"
     cm.InsertLines cm.CountOfLines + 1, "    Exit Sub"
-    cm.InsertLines cm.CountOfLines + 1, "MissingSheet:"
+    cm.InsertLines cm.CountOfLines + 1, "RefreshFailed:"
+    cm.InsertLines cm.CountOfLines + 1, "    errorText = Err.Description"
     cm.InsertLines cm.CountOfLines + 1, "    lblTotalValue.Caption = ""--"": lblMatchValue.Caption = ""--"""
     cm.InsertLines cm.CountOfLines + 1, "    lblMissingBooksValue.Caption = ""--"": lblMissingPortalValue.Caption = ""--"""
-    cm.InsertLines cm.CountOfLines + 1, "    lblResultsText.Caption = ""Set the reconciliation sheet name and status column in frmGSTDashboard.RefreshStats."""
-    cm.InsertLines cm.CountOfLines + 1, "    lblStatus.Caption = ""Awaiting data mapping"""
+    cm.InsertLines cm.CountOfLines + 1, "    lblResultsText.Caption = ""Unable to refresh dashboard: "" & errorText"
+    cm.InsertLines cm.CountOfLines + 1, "    lblStatus.Caption = ""Data workbook unavailable"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, ""
     cm.InsertLines cm.CountOfLines + 1, "Private Sub RefreshLicense()"
@@ -171,31 +174,31 @@ Public Sub GSTInstallDashboard()
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdLicense_Click(): ShowPage ""LICENSE"": End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdRefresh_Click(): RefreshStats: End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdImportRun_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", GST_MACRO_IMPORT"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""IMPORT"", GST_MACRO_IMPORT"
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdSAPNotes_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_SAP_CN_DN"""
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""IMPORT"", ""Import_SAP_CN_DN"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdGSTR2A_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_GSTR2A_Portal_Files"""
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""IMPORT"", ""Import_GSTR2A_Portal_Files"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdGSTR2B_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_GSTR2B_Portal_Files"""
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""IMPORT"", ""Import_GSTR2B_Portal_Files"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdReceivables_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_All_Receivable_Ledgers"""
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""IMPORT"", ""Import_All_Receivable_Ledgers"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdReconcileRun_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""RECONCILE"", GST_MACRO_RECONCILE"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""RECONCILE"", GST_MACRO_RECONCILE"
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdValidateRun_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""RECONCILE"", ""SAP_Validate_CN_DN_Register"""
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""RECONCILE"", ""SAP_Validate_CN_DN_Register"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdReportRun_Click()"
-    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""REPORTS"", GST_MACRO_REPORT"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTAddinRunConfiguredMacro ""REPORTS"", GST_MACRO_REPORT"
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdClose_Click(): Unload Me: End Sub"
-    MsgBox "Dashboard created. Save as XLSM, then run GSTOpenDashboard.", vbInformation
+    MsgBox "Dashboard created. Save this project as an XLAM add-in, then run GSTAddinOpenDashboard.", vbInformation
     Exit Sub
 InstallError:
     Dim problem As String
