@@ -2,8 +2,8 @@ Attribute VB_Name = "modGSTDashboardRuntime"
 Option Explicit
 
 'EDIT THESE MACRO NAMES to match your existing Public Subs.
-Public Const GST_MACRO_IMPORT As String = ""
-Public Const GST_MACRO_RECONCILE As String = ""
+Public Const GST_MACRO_IMPORT As String = "Import_SAP_Regular_Invoices"
+Public Const GST_MACRO_RECONCILE As String = "GSTRunReconciliationWorkflow"
 Public Const GST_MACRO_REPORT As String = ""
 
 'Feature IDs are placeholders until an actual server-backed license is connected.
@@ -34,8 +34,33 @@ Failed:
     MsgBox "Macro could not run: " & macroName & vbCrLf & Err.Description, vbExclamation
 End Sub
 
+Public Sub GSTRunReconciliationWorkflow()
+    Dim currentStep As String
+    On Error GoTo WorkflowFailed
+
+    currentStep = "Normalize source dumps"
+    Normalize_Source_Dumps
+
+    currentStep = "Correct TCSION reconciliation"
+    TCSION_Correct_Reconciliation
+
+    currentStep = "Flip credit-note signs"
+    RunCreditNoteSignFlip
+
+    currentStep = "Match GSTIN zero-net entries"
+    RunGSTINZeroNetMatch
+
+    MsgBox "Reconciliation workflow completed.", vbInformation, "GST Reconciliation"
+    Exit Sub
+
+WorkflowFailed:
+    MsgBox "Workflow stopped during: " & currentStep & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbExclamation, "GST Reconciliation"
+End Sub
+
 Public Sub GSTOpenDashboard()
-    frmGSTDashboard.Show vbModeless
+    frmGSTDashboard.Show vbModal
 End Sub
 
 'Optional auto-open: call GSTOpenDashboard from Workbook_Open after testing.

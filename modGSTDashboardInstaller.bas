@@ -39,10 +39,14 @@ Public Sub GSTInstallDashboard()
     'ONE background label, created first so it sits at the bottom of the z-order.
     'Frames were removed: they were drawn on top of the page controls and hid them.
     AddPanel designer, "lblPanel", 250, 66, 652, 402
+    AddPanel designer, "pnlTotal", 264, 88, 146, 106
+    AddPanel designer, "pnlMatched", 421, 88, 146, 106
+    AddPanel designer, "pnlBooks", 578, 88, 146, 106
+    AddPanel designer, "pnlPortal", 735, 88, 146, 106
     stage = "Create sidebar controls"
     'Left sidebar
     AddLabel designer, "lblBrand", "GST  RECONCILIATION", 18, 16, 220, 25, 15, True
-    AddLabel designer, "lblTagline", "Single-screen desktop workspace", 19, 42, 222, 17, 9, False
+    AddLabel designer, "lblTagline", "GST reconciliation workspace", 19, 42, 222, 17, 9, False
     AddButton designer, "cmdHome", "Dashboard", 18, 96, 198, 34
     AddButton designer, "cmdImport", "Data Import", 18, 136, 198, 34
     AddButton designer, "cmdReconcile", "Run Reconciliation", 18, 176, 198, 34
@@ -53,20 +57,25 @@ Public Sub GSTInstallDashboard()
     AddLabel designer, "lblCurrent", "Dashboard", 252, 24, 610, 30, 19, True
     AddLabel designer, "lblStatus", "Ready", 255, 487, 590, 22, 10, False
     stage = "Create page controls"
-    AddLabel designer, "lblTotalCaption", "Total records", 274, 98, 124, 18, 10, False
-    AddLabel designer, "lblTotalValue", "--", 274, 120, 128, 36, 24, True
-    AddLabel designer, "lblMatchCaption", "Matched", 448, 98, 120, 18, 10, False
-    AddLabel designer, "lblMatchValue", "--", 448, 120, 120, 36, 24, True
-    AddLabel designer, "lblMissingBooksCaption", "Missing in Books", 622, 98, 140, 18, 10, False
-    AddLabel designer, "lblMissingBooksValue", "--", 622, 120, 140, 36, 24, True
-    AddLabel designer, "lblMissingPortalCaption", "Missing in Portal", 274, 194, 160, 18, 10, False
-    AddLabel designer, "lblMissingPortalValue", "--", 274, 218, 150, 36, 24, True
-    AddButton designer, "cmdRefresh", "Refresh dashboard", 274, 310, 190, 38
-    AddLabel designer, "lblIntro", "SAP and GSTR-2B data stay in the Excel backend.", 274, 270, 565, 22, 11, False
-    AddLabel designer, "lblImportInfo", "Reuse the existing SAP Dump / GSTR-2B Dump or connect an import macro.", 274, 98, 585, 70, 12, False
-    AddButton designer, "cmdImportRun", "Run configured import", 274, 190, 205, 38
+    AddLabel designer, "lblTotalCaption", "Total records", 274, 102, 124, 18, 10, False
+    AddLabel designer, "lblTotalValue", "--", 274, 126, 128, 36, 24, True
+    AddLabel designer, "lblMatchCaption", "Matched", 431, 102, 120, 18, 10, False
+    AddLabel designer, "lblMatchValue", "--", 431, 126, 120, 36, 24, True
+    AddLabel designer, "lblMissingBooksCaption", "Missing in Books", 588, 102, 130, 18, 10, False
+    AddLabel designer, "lblMissingBooksValue", "--", 588, 126, 120, 36, 24, True
+    AddLabel designer, "lblMissingPortalCaption", "Missing in Portal", 745, 102, 130, 18, 10, False
+    AddLabel designer, "lblMissingPortalValue", "--", 745, 126, 120, 36, 24, True
+    AddButton designer, "cmdRefresh", "Refresh dashboard", 274, 230, 190, 38
+    AddLabel designer, "lblIntro", "Import, reconcile and review results without navigating worksheet tabs.", 274, 290, 565, 34, 11, False
+    AddLabel designer, "lblImportInfo", "Select an import action. Source data is loaded into the workbook for processing.", 274, 98, 585, 58, 12, False
+    AddButton designer, "cmdImportRun", "Import SAP invoices", 274, 176, 190, 38
+    AddButton designer, "cmdSAPNotes", "Import SAP CN / DN", 480, 176, 190, 38
+    AddButton designer, "cmdGSTR2A", "Import GSTR-2A", 686, 176, 190, 38
+    AddButton designer, "cmdGSTR2B", "Import GSTR-2B", 274, 230, 190, 38
+    AddButton designer, "cmdReceivables", "Import receivables", 480, 230, 190, 38
     AddLabel designer, "lblRunInfo", "Run your existing reconciliation sequence from here. Configure its public entry-point macro first.", 274, 98, 585, 80, 12, False
-    AddButton designer, "cmdReconcileRun", "Run configured reconciliation", 274, 190, 248, 40
+    AddButton designer, "cmdReconcileRun", "Run reconciliation workflow", 274, 190, 248, 40
+    AddButton designer, "cmdValidateRun", "Validate SAP CN / DN", 274, 248, 220, 38
     AddLabel designer, "lblResultsText", "No data yet", 274, 98, 575, 110, 12, False
     AddLabel designer, "lblReportInfo", "Reports are feature-locked in the demo configuration.", 274, 98, 540, 70, 12, False
     AddButton designer, "cmdReportRun", "Run configured report", 274, 188, 205, 38
@@ -80,6 +89,7 @@ Public Sub GSTInstallDashboard()
     cm.InsertLines cm.CountOfLines + 1, ""
     cm.InsertLines cm.CountOfLines + 1, "Private Sub UserForm_Initialize()"
     cm.InsertLines cm.CountOfLines + 1, "    Me.BackColor = RGB(15, 23, 42)"
+    cm.InsertLines cm.CountOfLines + 1, "    Me.StartUpPosition = 2"
     cm.InsertLines cm.CountOfLines + 1, "    ShowPage ""DASHBOARD"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, ""
@@ -96,10 +106,19 @@ Public Sub GSTInstallDashboard()
     cm.InsertLines cm.CountOfLines + 1, "    lblMissingPortalValue.Visible = (pageName = ""DASHBOARD"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblIntro.Visible = (pageName = ""DASHBOARD"")"
     cm.InsertLines cm.CountOfLines + 1, "    cmdRefresh.Visible = (pageName = ""DASHBOARD"")"
+    cm.InsertLines cm.CountOfLines + 1, "    pnlTotal.Visible = (pageName = ""DASHBOARD"")"
+    cm.InsertLines cm.CountOfLines + 1, "    pnlMatched.Visible = (pageName = ""DASHBOARD"")"
+    cm.InsertLines cm.CountOfLines + 1, "    pnlBooks.Visible = (pageName = ""DASHBOARD"")"
+    cm.InsertLines cm.CountOfLines + 1, "    pnlPortal.Visible = (pageName = ""DASHBOARD"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblImportInfo.Visible = (pageName = ""IMPORT"")"
     cm.InsertLines cm.CountOfLines + 1, "    cmdImportRun.Visible = (pageName = ""IMPORT"")"
+    cm.InsertLines cm.CountOfLines + 1, "    cmdSAPNotes.Visible = (pageName = ""IMPORT"")"
+    cm.InsertLines cm.CountOfLines + 1, "    cmdGSTR2A.Visible = (pageName = ""IMPORT"")"
+    cm.InsertLines cm.CountOfLines + 1, "    cmdGSTR2B.Visible = (pageName = ""IMPORT"")"
+    cm.InsertLines cm.CountOfLines + 1, "    cmdReceivables.Visible = (pageName = ""IMPORT"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblRunInfo.Visible = (pageName = ""RECONCILE"")"
     cm.InsertLines cm.CountOfLines + 1, "    cmdReconcileRun.Visible = (pageName = ""RECONCILE"")"
+    cm.InsertLines cm.CountOfLines + 1, "    cmdValidateRun.Visible = (pageName = ""RECONCILE"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblResultsText.Visible = (pageName = ""RESULTS"")"
     cm.InsertLines cm.CountOfLines + 1, "    lblReportInfo.Visible = (pageName = ""REPORTS"")"
     cm.InsertLines cm.CountOfLines + 1, "    cmdReportRun.Visible = (pageName = ""REPORTS"")"
@@ -154,8 +173,23 @@ Public Sub GSTInstallDashboard()
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdImportRun_Click()"
     cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", GST_MACRO_IMPORT"
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
+    cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdSAPNotes_Click()"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_SAP_CN_DN"""
+    cm.InsertLines cm.CountOfLines + 1, "End Sub"
+    cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdGSTR2A_Click()"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_GSTR2A_Portal_Files"""
+    cm.InsertLines cm.CountOfLines + 1, "End Sub"
+    cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdGSTR2B_Click()"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_GSTR2B_Portal_Files"""
+    cm.InsertLines cm.CountOfLines + 1, "End Sub"
+    cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdReceivables_Click()"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""IMPORT"", ""Import_All_Receivable_Ledgers"""
+    cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdReconcileRun_Click()"
     cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""RECONCILE"", GST_MACRO_RECONCILE"
+    cm.InsertLines cm.CountOfLines + 1, "End Sub"
+    cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdValidateRun_Click()"
+    cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""RECONCILE"", ""SAP_Validate_CN_DN_Register"""
     cm.InsertLines cm.CountOfLines + 1, "End Sub"
     cm.InsertLines cm.CountOfLines + 1, "Private Sub cmdReportRun_Click()"
     cm.InsertLines cm.CountOfLines + 1, "    GSTRunConfiguredMacro ""REPORTS"", GST_MACRO_REPORT"
